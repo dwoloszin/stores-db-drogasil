@@ -41,7 +41,7 @@ _NEXT_DATA_RE = re.compile(
 
 
 # The WAF answers blocked clients with HTTP 200 + a tiny JSON error, so a block looks
-# like "no promos". Stop and fail once this many pages in a row yield no price at all.
+# like "no promos". Stop and report once this many pages in a row yield no price at all.
 BLOCKED_AFTER = 300
 
 
@@ -156,8 +156,10 @@ if __name__ == "__main__":
     try:
         stats = enrich(db, limit=args.limit, workers=args.workers, min_price=args.min_price)
     except EnrichmentBlocked as exc:
-        print(f"::error::Price enrichment blocked: {exc}")
-        sys.exit(1)
+        # Expected since 2026-12-18 and not a scrape failure (selling prices come from
+        # Algolia): annotate the run instead of failing it. Recovers by itself if unblocked.
+        print(f"::warning::Price enrichment blocked: {exc}")
+        sys.exit(0)
     finally:
         db.close()
     print(f"\nDone. Pages: {stats['fetched']:,}  promos: {stats['with_promo']:,}  updated: {stats['updated']:,}")
